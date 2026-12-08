@@ -364,10 +364,28 @@ mk('rocket','mc',[
 ],r=>({d:r[0],o:r[1],m:r[2],q:r[3],opts:r[4],why:r[5],clue:r[6],dx:r[7],topic:'Scenario: '+r[3].slice(0,34)+'...',xp:10}));
 /* ============ STATE ============ */
 const KEY='secplus_arena_v1',ld=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),td=()=>ld(new Date()),TODAY=td(),yday=()=>{const n=new Date();return ld(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))};
-const DEF={xp:0,streak:0,best:0,tot:0,cor:0,q:{},ach:{},day:TODAY,dayN:0,goal:10,last:null,missedOnly:false,short:0,sd:{},act:{},ds:0,bds:0,ld:'',sess:0,ms:0,wg:50,v:2};
-let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
+const DEF={xp:0,streak:0,best:0,tot:0,cor:0,q:{},ach:{},day:TODAY,dayN:0,goal:10,last:null,missedOnly:false,short:0,sd:{},act:{},ds:0,bds:0,ld:'',sess:0,ms:0,wg:50,v:2,missed:[]};
+/* SECURITY: saved progress is untrusted input. Allow-list every string, type-check every field, drop prototype-pollution keys. */
+const BAD_KEYS=new Set(['__proto__','constructor','prototype']),SAFE=/^[A-Za-z0-9_.:\- ]{0,64}$/,OBJ_RE=/^[1-5]\.[1-9]$/,DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+const GAME_IDS=new Set(['ports','acr','fw','atk','soc','pbq','recall','rocket','space','sim']);
+function clean(v,depth){if(depth>6)return undefined;if(Array.isArray(v))return v.map(x=>clean(x,depth+1)).filter(x=>x!==undefined);
+ if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v)){if(BAD_KEYS.has(k)||!SAFE.test(k))continue;const c=clean(v[k],depth+1);if(c!==undefined)o[k]=c}return o}
+ if(typeof v==='string')return SAFE.test(v)?v:undefined;if(typeof v==='number')return isFinite(v)?v:undefined;if(typeof v==='boolean'||v===null)return v;return undefined}
+function loadState(){let raw={};try{raw=clean(JSON.parse(localStorage.getItem(KEY)||'{}'),0)}catch(e){raw={}}if(!raw||typeof raw!=='object'||Array.isArray(raw))raw={};
+ const out=Object.assign({},DEF,{q:{},ach:{},sd:{},act:{},missed:[]});
+ for(const k of Object.keys(DEF)){if(!(k in raw))continue;const d=DEF[k],v=raw[k];if(Array.isArray(d)||d===null)continue;
+  if(typeof d==='number'){if(typeof v==='number'&&v>=0)out[k]=v}
+  else if(typeof d==='boolean'){if(typeof v==='boolean')out[k]=v}
+  else if(typeof d==='string'){if(typeof v==='string'&&(v===''||DATE_RE.test(v)))out[k]=v}
+  else if(typeof d==='object'){if(v&&typeof v==='object'&&!Array.isArray(v))out[k]=v}}
+ const L=raw.last;if(L&&typeof L==='object'&&GAME_IDS.has(L.g)){const sc=L.sc&&typeof L.sc==='object'?L.sc:{},s2={};if(Number.isInteger(sc.d)&&sc.d>=1&&sc.d<=5)s2.d=sc.d;if(OBJ_RE.test(sc.o||''))s2.o=sc.o;if(Array.isArray(sc.os))s2.os=sc.os.filter(x=>OBJ_RE.test(x));out.last={g:L.g,sc:s2}}
+ ['rk','sp','sim'].forEach(k=>{if(raw[k]&&typeof raw[k]==='object'&&!Array.isArray(raw[k]))out[k]=raw[k]});
+ out.missed=Array.isArray(raw.missed)?raw.missed.filter(x=>OBJ_RE.test(x)):[];
+ return out}
+let S=loadState();
 if(S.day!==TODAY){S.day=TODAY;S.dayN=0}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const st=id=>S.q[id]||{c:0,w:0,last:null};
 const lvl=()=>Math.floor(S.xp/100)+1;
@@ -681,7 +699,7 @@ function home(){SES=null;clearInterval(TMR);const dn=doneCount(),acc=S.tot?Math.
  <div class="card"><div class="lab">Objectives completed</div><div class="big" style="color:var(--p)">${dn}/28</div></div>
  <div class="card"><div class="lab">Accuracy</div><div class="big" style="color:var(--a)">${acc}%</div><span class="note">${S.cor}/${S.tot} answers</span></div>
  <div class="card"><div class="lab">Daily goal ${S.dayN}/${S.goal}</div>${bar(Math.min(1,S.dayN/S.goal),'var(--g)')}</div></div>
- <div class="row" style="margin-top:12px"><button class="pri" onclick="resume()">▶ Resume Last Game${S.last?' ('+S.last.g+')':''}</button>
+ <div class="row" style="margin-top:12px"><button class="pri" onclick="resume()">▶ Resume Last Game${S.last?' ('+esc(S.last.g)+')':''}</button>
  <button onclick="progress()">📊 Progress</button><button onclick="practiceWeak()">Practice weakest</button><button onclick="review()">Review queue (${rq})</button>
  <label class="note">Session <select onchange="S.short=+this.value;save()"><option value=0 ${S.short==0?'selected':''}>Untimed</option><option value=5 ${S.short==5?'selected':''}>5 min</option><option value=10 ${S.short==10?'selected':''}>10 min</option></select></label>
  <label class="note"><input type="checkbox" ${S.missedOnly?'checked':''} onchange="S.missedOnly=this.checked;save();home()"> Study only my missed objectives</label></div>
