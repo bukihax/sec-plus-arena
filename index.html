@@ -486,7 +486,6 @@ function rocket(sc,mode){sc=sc||{};const pl=wid(rpool,sc,mode);if(pl.length<4){t
  const hold=(id,d)=>{const b=$(id);b.onpointerdown=()=>{dir=d};b.onpointerup=b.onpointerleave=()=>{dir=0}};hold('#bl',-1);hold('#br',1);$('#bp').onclick=pause;$('#bx').onclick=restart;$('#bm').onclick=mute;
  cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)*W/r.width};cv.onpointerleave=()=>{tx=null};
  const loop=ts=>{if(!alive||!document.body.contains(cv)){stop();return}const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;t0+=dt;upd(dt);draw();hud();requestAnimationFrame(loop)};
- window.RKAPI={answer,cont,step:upd,pause,restart,key:kd,repeat:()=>{cur=mkQ(cur.it);sta='play'},get s(){return{sta,hp,score,wave,comb,qn,boss,en,sh,cur,px}}};
  spawn();ask();draw();hud();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 /* ============ SEC+ SPACE DEFENDER ============ */
 S.sp=Object.assign({best:0,runs:0,wins:0,mw:0},S.sp||{});S.sp.a=Object.assign({c:0,w:0},S.sp.a||{});S.sp.p=Object.assign({c:0,w:0},S.sp.p||{});S.sp.pd=S.sp.pd||{d:'',ids:[]};
@@ -572,7 +571,6 @@ function spaceGame(sc,mode){sc=sc||{};const pl=wid(spool,sc,mode);if(pl.length<4
  const hold=(id,d)=>{const b=$(id);b.onpointerdown=()=>{dir=d};b.onpointerup=b.onpointerleave=()=>{dir=0}};hold('#bl',-1);hold('#br',1);$('#bp').onclick=pause;$('#bx').onclick=restart;$('#bm').onclick=mute;
  cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)*W/r.width};cv.onpointerleave=()=>{tx=null};
  const loop=ts=>{if(!alive||!document.body.contains(cv)){stop();return}const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;t0+=dt;upd(dt);draw();hud();requestAnimationFrame(loop)};
- window.SPAPI={answer,cont,step:upd,pause,restart,key:kd,get s(){return{sta,lives,score,wave,comb,qn,boss,en,sh,bm,cur,px}},set lives(v){lives=v}};
  build();ask();draw();hud();hearts();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 /* ============ INTERACTIVE SIMULATIONS ============ */
 S.sim=Object.assign({att:0,hint:0,done:{}},S.sim||{});S.sim.pd=S.sim.pd||{d:'',ids:[]};
@@ -771,5 +769,5 @@ function recall(sc){const p=pool('recall',sc);if(!p.length)return none();
 function rcShow(ok){const it=RC.it;$('#rs').innerHTML=`<p class="${ok?'good':'badc'}">${ok===undefined?'':ok?'✔ Good answer.':'Not quite.'}</p><p><b>Answer:</b> ${it.a}</p><p>${it.ex}</p><p class="note"><b>Spot it:</b> ${it.clue}<br>Source: ${it.src||'Supplemental (not from the study notes)'}</p><p class="row"><button class="pri" onclick="recall(S.last.sc||{})">Next</button>${ok===false?'<button onclick="rcOverride()">Count as correct</button><button onclick="toast(\'Queued for review\',1)">Retry later</button>':''}</p>`}
 function rcCheck(){if(RC.done)return;const v=$('#ans').value.toLowerCase(),k=RC.it.k;if(!v.trim())return toast('Type something or reveal',0);const n=k.filter(g=>g.some(x=>v.includes(x))).length,ok=n>=Math.ceil(k.length*2/3);RC.done=1;rec(RC.it,ok);rcShow(ok)}
 function rcOverride(){const s=st(RC.it.id);s.last=true;s.w=Math.max(0,s.w-1);S.cor++;save();toast('Marked correct',1);recall(S.last.sc||{})}
-window.__sc={};home();
+home();
 </script></body></html>
