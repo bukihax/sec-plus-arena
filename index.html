@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>SEC+ ARENA | SY0-701</title>
 <style>
 :root{--bg:#07090f;--card:#10151f;--line:#1f2a3a;--tx:#dbe6f3;--mut:#8196ad;--c:#22e5ff;--g:#39ff88;--p:#b07cff;--a:#ffb020;--pk:#ff5fa8;--bad:#ff5d6c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
@@ -53,7 +55,7 @@ const OBJ={1:[['1.1','Security controls'],['1.2','Fundamental security concepts'
 3:[['3.1','Architecture models'],['3.2','Enterprise infrastructure'],['3.3','Data protection'],['3.4','Resilience and recovery']],
 4:[['4.1','Secure baselines, hardening, wireless/mobile, application security'],['4.2','Asset management'],['4.3','Vulnerability management'],['4.4','Security monitoring and alerting'],['4.5','Enterprise security capabilities'],['4.6','Identity and access management'],['4.7','Automation and orchestration'],['4.8','Incident response'],['4.9','Data sources']],
 5:[['5.1','Security governance'],['5.2','Risk management'],['5.3','Third-party risk management'],['5.4','Compliance'],['5.5','Audits and assessments'],['5.6','Security awareness']]};
-const MISSED=new Set();
+const MISSED=new Set(); /* filled from each user's own saved weak-area marks */
 const GAMES=[['ports','A','Port Master','Match protocols to ports'],['acr','B','Acronym Match','Domain decks'],['fw','C','Firewall Forge','Build the rule'],['atk','D','Attack Match','Concept to scenario'],['soc','E','SOC Detective','Investigate incidents'],['pbq','F','PBQ Simulator','Practice-style tasks'],['recall','G','Rapid Recall','Type your answer'],['rocket','H','Rocket Defender','Arcade quiz shooter'],['space','I','Space Defender','Invaders: acronyms and ports']];
 const ITEMS=[];
 const mk=(g,p,arr,f)=>arr.map((r,i)=>{const o=Object.assign({id:p+i,g},f(r));ITEMS.push(o);return o});
@@ -362,10 +364,29 @@ mk('rocket','mc',[
 ],r=>({d:r[0],o:r[1],m:r[2],q:r[3],opts:r[4],why:r[5],clue:r[6],dx:r[7],topic:'Scenario: '+r[3].slice(0,34)+'...',xp:10}));
 /* ============ STATE ============ */
 const KEY='secplus_arena_v1',ld=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),td=()=>ld(new Date()),TODAY=td(),yday=()=>{const n=new Date();return ld(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1))};
-const DEF={xp:0,streak:0,best:0,tot:0,cor:0,q:{},ach:{},day:TODAY,dayN:0,goal:10,last:null,missedOnly:false,short:0,sd:{},act:{},ds:0,bds:0,ld:'',sess:0,ms:0,wg:50,v:2};
-let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
+const DEF={xp:0,streak:0,best:0,tot:0,cor:0,q:{},ach:{},day:TODAY,dayN:0,goal:10,last:null,missedOnly:false,short:0,sd:{},act:{},ds:0,bds:0,ld:'',sess:0,ms:0,wg:50,v:2,missed:[]};
+/* SECURITY: saved progress is untrusted input. Allow-list every string, type-check every field, drop prototype-pollution keys. */
+const BAD_KEYS=new Set(['__proto__','constructor','prototype']),SAFE=/^[A-Za-z0-9_.:\- ]{0,64}$/,OBJ_RE=/^[1-5]\.[1-9]$/,DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+const GAME_IDS=new Set(['ports','acr','fw','atk','soc','pbq','recall','rocket','space','sim']);
+function clean(v,depth){if(depth>6)return undefined;if(Array.isArray(v))return v.map(x=>clean(x,depth+1)).filter(x=>x!==undefined);
+ if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v)){if(BAD_KEYS.has(k)||!SAFE.test(k))continue;const c=clean(v[k],depth+1);if(c!==undefined)o[k]=c}return o}
+ if(typeof v==='string')return SAFE.test(v)?v:undefined;if(typeof v==='number')return isFinite(v)?v:undefined;if(typeof v==='boolean'||v===null)return v;return undefined}
+function loadState(){let raw={};try{raw=clean(JSON.parse(localStorage.getItem(KEY)||'{}'),0)}catch(e){raw={}}if(!raw||typeof raw!=='object'||Array.isArray(raw))raw={};
+ const out=Object.assign({},DEF,{q:{},ach:{},sd:{},act:{},missed:[]});
+ for(const k of Object.keys(DEF)){if(!(k in raw))continue;const d=DEF[k],v=raw[k];if(Array.isArray(d)||d===null)continue;
+  if(typeof d==='number'){if(typeof v==='number'&&v>=0)out[k]=v}
+  else if(typeof d==='boolean'){if(typeof v==='boolean')out[k]=v}
+  else if(typeof d==='string'){if(typeof v==='string'&&(v===''||DATE_RE.test(v)))out[k]=v}
+  else if(typeof d==='object'){if(v&&typeof v==='object'&&!Array.isArray(v))out[k]=v}}
+ const L=raw.last;if(L&&typeof L==='object'&&GAME_IDS.has(L.g)){const sc=L.sc&&typeof L.sc==='object'?L.sc:{},s2={};if(Number.isInteger(sc.d)&&sc.d>=1&&sc.d<=5)s2.d=sc.d;if(OBJ_RE.test(sc.o||''))s2.o=sc.o;if(Array.isArray(sc.os))s2.os=sc.os.filter(x=>OBJ_RE.test(x));out.last={g:L.g,sc:s2}}
+ ['rk','sp','sim'].forEach(k=>{if(raw[k]&&typeof raw[k]==='object'&&!Array.isArray(raw[k]))out[k]=raw[k]});
+ out.missed=Array.isArray(raw.missed)?raw.missed.filter(x=>OBJ_RE.test(x)):[];
+ return out}
+let S=loadState();S.missed.forEach(o=>MISSED.add(o));
+function toggleWeak(o){if(!OBJ_RE.test(o))return;MISSED.has(o)?MISSED.delete(o):MISSED.add(o);S.missed=[...MISSED];save()}
 if(S.day!==TODAY){S.day=TODAY;S.dayN=0}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const st=id=>S.q[id]||{c:0,w:0,last:null};
 const lvl=()=>Math.floor(S.xp/100)+1;
@@ -390,7 +411,7 @@ const weekCal=()=>'<div class="row" style="gap:4px;margin-top:6px">'+weekDays().
 const ALLO=Object.entries(OBJ).flatMap(([d,l])=>l.map(o=>[o[0],o[1],+d]));
 const weakest=()=>ALLO.filter(o=>objItems(o[0]).length).map(o=>{const s=ostat(o[0]);return{o:o[0],t:o[1],d:o[2],s,sc:(s.a?s.acc:.5)-s.rv*.05-(MISSED.has(o[0])?.1:0)-(o[2]>=4?.05:0)}}).sort((a,b)=>a.sc-b.sc);
 function practiceWeak(){const os=weakest().filter(x=>ITEMS.some(i=>i.g==='recall'&&i.o===x.o)).slice(0,3).map(x=>x.o);os.length?launch('recall',{os}):toast('No content yet',0)}
-function coverage(){const gs=GAMES.map(g=>g[0]);return`<div style="overflow-x:auto"><table class="note" style="width:100%;border-collapse:collapse"><tr><th align=left>Obj</th>${GAMES.map(g=>`<th>${g[1]}</th>`).join('')}<th>Total</th><th>Gap (target 10)</th></tr>${ALLO.map(o=>{const its=objItems(o[0]),n=its.length;return`<tr><td>${o[0]}${MISSED.has(o[0])?'*':''}</td>${gs.map(g=>`<td align=center>${its.filter(i=>i.g===g).length||'·'}</td>`).join('')}<td align=center>${n}</td><td class="${n>=10?'good':'badc'}">${n>=10?'ok':'need '+(10-n)}</td></tr>`}).join('')}</table></div><p class="note">* on your missed list. Columns A–G follow the game order: Port, Acronym, Firewall, Attack, SOC, PBQ, Recall.</p>`}
+function coverage(){const gs=GAMES.map(g=>g[0]);return`<div style="overflow-x:auto"><table class="note" style="width:100%;border-collapse:collapse"><tr><th align=left>Obj</th>${GAMES.map(g=>`<th>${g[1]}</th>`).join('')}<th>Total</th><th>Gap (target 10)</th></tr>${ALLO.map(o=>{const its=objItems(o[0]),n=its.length;return`<tr><td>${o[0]}${MISSED.has(o[0])?'*':''}</td>${gs.map(g=>`<td align=center>${its.filter(i=>i.g===g).length||'·'}</td>`).join('')}<td align=center>${n}</td><td class="${n>=10?'good':'badc'}">${n>=10?'ok':'need '+(10-n)}</td></tr>`}).join('')}</table></div><p class="note">* marked as one of your weak areas. Columns A–G follow the game order: Port, Acronym, Firewall, Attack, SOC, PBQ, Recall.</p>`}
 function progress(){SES=null;clearInterval(TMR);const wk=weekDays().map(d=>({d,n:S.act[ld(d)]||0})),wt=wk.reduce((a,x)=>a+x.n,0),mx=Math.max(10,...wk.map(x=>x.n)),acc=S.tot?Math.round(100*S.cor/S.tot):0,W=weakest().slice(0,5);
  const cls={Mastered:'ok','Needs Review':'m','Not Started':'no','In Progress':''};
  H(topBar()+`<h1 style="font-size:24px">PROGRESS TRACKER</h1>
@@ -466,7 +487,6 @@ function rocket(sc,mode){sc=sc||{};const pl=wid(rpool,sc,mode);if(pl.length<4){t
  const hold=(id,d)=>{const b=$(id);b.onpointerdown=()=>{dir=d};b.onpointerup=b.onpointerleave=()=>{dir=0}};hold('#bl',-1);hold('#br',1);$('#bp').onclick=pause;$('#bx').onclick=restart;$('#bm').onclick=mute;
  cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)*W/r.width};cv.onpointerleave=()=>{tx=null};
  const loop=ts=>{if(!alive||!document.body.contains(cv)){stop();return}const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;t0+=dt;upd(dt);draw();hud();requestAnimationFrame(loop)};
- window.RKAPI={answer,cont,step:upd,pause,restart,key:kd,repeat:()=>{cur=mkQ(cur.it);sta='play'},get s(){return{sta,hp,score,wave,comb,qn,boss,en,sh,cur,px}}};
  spawn();ask();draw();hud();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 /* ============ SEC+ SPACE DEFENDER ============ */
 S.sp=Object.assign({best:0,runs:0,wins:0,mw:0},S.sp||{});S.sp.a=Object.assign({c:0,w:0},S.sp.a||{});S.sp.p=Object.assign({c:0,w:0},S.sp.p||{});S.sp.pd=S.sp.pd||{d:'',ids:[]};
@@ -552,7 +572,6 @@ function spaceGame(sc,mode){sc=sc||{};const pl=wid(spool,sc,mode);if(pl.length<4
  const hold=(id,d)=>{const b=$(id);b.onpointerdown=()=>{dir=d};b.onpointerup=b.onpointerleave=()=>{dir=0}};hold('#bl',-1);hold('#br',1);$('#bp').onclick=pause;$('#bx').onclick=restart;$('#bm').onclick=mute;
  cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)*W/r.width};cv.onpointerleave=()=>{tx=null};
  const loop=ts=>{if(!alive||!document.body.contains(cv)){stop();return}const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;t0+=dt;upd(dt);draw();hud();requestAnimationFrame(loop)};
- window.SPAPI={answer,cont,step:upd,pause,restart,key:kd,get s(){return{sta,lives,score,wave,comb,qn,boss,en,sh,bm,cur,px}},set lives(v){lives=v}};
  build();ask();draw();hud();hearts();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 /* ============ INTERACTIVE SIMULATIONS ============ */
 S.sim=Object.assign({att:0,hint:0,done:{}},S.sim||{});S.sim.pd=S.sim.pd||{d:'',ids:[]};
@@ -679,19 +698,23 @@ function home(){SES=null;clearInterval(TMR);const dn=doneCount(),acc=S.tot?Math.
  <div class="card"><div class="lab">Objectives completed</div><div class="big" style="color:var(--p)">${dn}/28</div></div>
  <div class="card"><div class="lab">Accuracy</div><div class="big" style="color:var(--a)">${acc}%</div><span class="note">${S.cor}/${S.tot} answers</span></div>
  <div class="card"><div class="lab">Daily goal ${S.dayN}/${S.goal}</div>${bar(Math.min(1,S.dayN/S.goal),'var(--g)')}</div></div>
- <div class="row" style="margin-top:12px"><button class="pri" onclick="resume()">▶ Resume Last Game${S.last?' ('+S.last.g+')':''}</button>
+ <div class="row" style="margin-top:12px"><button class="pri" onclick="resume()">▶ Resume Last Game${S.last?' ('+esc(S.last.g)+')':''}</button>
  <button onclick="progress()">📊 Progress</button><button onclick="practiceWeak()">Practice weakest</button><button onclick="review()">Review queue (${rq})</button>
  <label class="note">Session <select onchange="S.short=+this.value;save()"><option value=0 ${S.short==0?'selected':''}>Untimed</option><option value=5 ${S.short==5?'selected':''}>5 min</option><option value=10 ${S.short==10?'selected':''}>10 min</option></select></label>
- <label class="note"><input type="checkbox" ${S.missedOnly?'checked':''} onchange="S.missedOnly=this.checked;save();home()"> Study only my missed objectives</label></div>
+ <label class="note"><input type="checkbox" ${S.missedOnly?'checked':''} onchange="S.missedOnly=this.checked;save();home()"> Study only my marked weak areas</label></div>
  <h2>DOMAINS (Domain 4 and 5 first)</h2><div class="grid">${ORDER.map(d=>{const its=ITEMS.filter(i=>i.d===d),m=its.filter(im).length,w=OBJ[d].filter(o=>objItems(o[0]).length).length;
  return`<div class="card glow" style="--ac:${AC[d]}"><div class="lab">Domain ${d}${d>=4?' · PRIORITY':''}</div><b>${DN[d]}</b>${bar(its.length?m/its.length:0,AC[d])}<div class="note">${OBJ[d].length} objectives · ${w} with content · ${m}/${its.length} items mastered</div><p><button class="pri" onclick="domainView(${d})">Play</button></p></div>`}).join('')}</div>
  <h2>🧪 INTERACTIVE SIMULATIONS</h2><div class="card row"><span>Hands-on labs: SDLC, cloud models, build and trace networks.</span><span class="sp"></span><button class="pri" onclick="simHome()">Open labs</button></div><h2>QUICK PLAY</h2><div class="grid">${GAMES.map(g=>`<div class="card"><div class="lab">Game ${g[1]}</div><b>${g[2]}</b><div class="note">${g[3]}</div><p><button onclick="launch('${g[0]}',{})">Play</button></p></div>`).join('')}</div>
  <h2>ACHIEVEMENTS</h2><div class="row">${ACH.map((a,i)=>`<span class="tag ${S.ach[i]?'ok':''}">${S.ach[i]?'🏆':'🔒'} ${a[0]}</span>`).join('')}</div>
-
+ <h2>ABOUT THIS CONTENT</h2><div class="card note"><ul>
+ <li>Original practice questions mapped to the CompTIA Security+ SY0-701 exam objectives. Not affiliated with or endorsed by CompTIA, and not real exam questions.</li>
+ <li>Items marked Supplemental go beyond the author's study notes. Confirm objective titles against CompTIA's official exam objectives.</li>
+ <li>Mark your own weak areas with ☆ inside each domain; the "Study only my marked weak areas" filter uses them.</li>
+ <li>Privacy: your progress is stored only in this browser. The page blocks all network requests, so nothing is sent anywhere.</li></ul></div>
  <h2>SETTINGS</h2><div class="row"><label class="note">Daily goal <select onchange="S.goal=+this.value;save();home()">${[5,10,20,30].map(n=>`<option ${S.goal==n?'selected':''}>${n}</option>`).join('')}</select></label>
- <button onclick="if(confirm('Reset all progress?')){S=Object.assign({},DEF,{q:{},ach:{},sd:{},act:{}});save();home()}">Reset progress</button></div>`)}
+ <button onclick="if(confirm('Reset all progress?')){S=Object.assign({},DEF,{q:{},ach:{},sd:{},act:{},missed:[]});MISSED.clear();save();home()}">Reset progress</button></div>`)}
 function domainView(d){SES=null;H(topBar()+`<h1 style="color:${AC[d]}">DOMAIN ${d}</h1><div class="sub">${DN[d].toUpperCase()}</div><div style="margin-top:12px">${OBJ[d].filter(o=>!S.missedOnly||MISSED.has(o[0])).map(o=>{const n=objItems(o[0]).length,m=mast(o[0]);
- return`<div class="card" style="margin:8px 0"><div class="row"><b>${o[0]} ${o[1]}</b>${MISSED.has(o[0])?'<span class="tag m">MISSED</span>':''}<span class="tag ${objDone(o[0])?'ok':n?'':'no'}">${objDone(o[0])?'COMPLETE':n?'IN PROGRESS':'NEEDS CONTENT'}</span><span class="sp"></span><span class="note">${n} items · ${m} mastered</span><button ${n?'':'disabled'} onclick="objective('${o[0]}',${d})">Play</button></div>${bar(n?m/n:0,AC[d])}</div>`}).join('')}</div>`)}
+ return`<div class="card" style="margin:8px 0"><div class="row"><b>${o[0]} ${o[1]}</b><button class="tag ${MISSED.has(o[0])?'m':''}" onclick="toggleWeak('${o[0]}');domainView(${d})">${MISSED.has(o[0])?'★ Weak area':'☆ Mark weak'}</button><span class="tag ${objDone(o[0])?'ok':n?'':'no'}">${objDone(o[0])?'COMPLETE':n?'IN PROGRESS':'NEEDS CONTENT'}</span><span class="sp"></span><span class="note">${n} items · ${m} mastered</span><button ${n?'':'disabled'} onclick="objective('${o[0]}',${d})">Play</button></div>${bar(n?m/n:0,AC[d])}</div>`}).join('')}</div>`)}
 function objective(o,d){SES=null;const t=OBJ[d].find(x=>x[0]===o)[1];H(topBar(`<button onclick="domainView(${d})">← Domain ${d}</button>`)+`<h1 style="font-size:24px">${o} ${t}</h1><div class="grid" style="margin-top:12px">${GAMES.map(g=>{const sp=g[0]==='rocket'||g[0]==='space',n=sp?1:pool(g[0],{d,o}).length;return`<div class="card"><div class="lab">Game ${g[1]}</div><b>${g[2]}</b><div class="note">${sp?'Uses this topic first, then similar questions':n?pool(g[0],{d,o}).length+' items here':'No content for this objective yet'}</div><p><button ${n?'':'disabled'} onclick="launch('${g[0]}',{d:${d},o:'${o}'})">Play</button></p></div>`}).join('')}</div>`)}
 function launch(g,sc){S.last={g,sc};save();newSes(g,sc);({ports:()=>mgame('ports',sc),acr:()=>acrGame(sc),atk:()=>mgame('atk',sc),fw:()=>fwGame(sc),soc:()=>socGame(sc),pbq:()=>pbqGame(sc),recall:()=>recall(sc),rocket:()=>rocketMenu(sc),space:()=>spaceMenu(sc),sim:()=>simHome()})[g]()}
 function resume(){S.last?launch(S.last.g,S.last.sc||{}):toast('Play a game first',0)}
@@ -751,5 +774,5 @@ function recall(sc){const p=pool('recall',sc);if(!p.length)return none();
 function rcShow(ok){const it=RC.it;$('#rs').innerHTML=`<p class="${ok?'good':'badc'}">${ok===undefined?'':ok?'✔ Good answer.':'Not quite.'}</p><p><b>Answer:</b> ${it.a}</p><p>${it.ex}</p><p class="note"><b>Spot it:</b> ${it.clue}<br>Source: ${it.src||'Supplemental (not from the study notes)'}</p><p class="row"><button class="pri" onclick="recall(S.last.sc||{})">Next</button>${ok===false?'<button onclick="rcOverride()">Count as correct</button><button onclick="toast(\'Queued for review\',1)">Retry later</button>':''}</p>`}
 function rcCheck(){if(RC.done)return;const v=$('#ans').value.toLowerCase(),k=RC.it.k;if(!v.trim())return toast('Type something or reveal',0);const n=k.filter(g=>g.some(x=>v.includes(x))).length,ok=n>=Math.ceil(k.length*2/3);RC.done=1;rec(RC.it,ok);rcShow(ok)}
 function rcOverride(){const s=st(RC.it.id);s.last=true;s.w=Math.max(0,s.w-1);S.cor++;save();toast('Marked correct',1);recall(S.last.sc||{})}
-window.__sc={};home();
+home();
 </script></body></html>
